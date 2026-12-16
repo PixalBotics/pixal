@@ -162,6 +162,7 @@ const teamRoutes = require('./routes/teamRoutes');
 const contactRoutes = require('./routes/contactRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const securityRoutes = require('./routes/securityRoutes');
+const bookingRoutes = require('./routes/bookingRoutes');
 
 app.use('/api/users/login', loginLimiter);
 app.use('/api/analytics/collect', collectLimiter);
@@ -174,6 +175,7 @@ app.use('/api/team', teamRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/security', securityRoutes);
+app.use('/api/booking', bookingRoutes);
 
 // Swagger Documentation
 const swaggerUi = require('swagger-ui-express');

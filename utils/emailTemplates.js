@@ -418,6 +418,90 @@ const contactNotificationEmail = (contact) => {
   return emailWrapper(content, `New message from ${contact.name}`);
 };
 
+/**
+ * Booking confirmation email for the guest
+ */
+const bookingConfirmationEmail = (booking, settings) => {
+  const when = new Date(booking.startAt).toLocaleString('en-GB', {
+    timeZone: booking.timezone || settings.timezone,
+    dateStyle: 'full',
+    timeStyle: 'short',
+  });
+  const manageLink = booking.manageToken
+    ? `${APP_URL}/booking/manage/${booking.manageToken}`
+    : null;
+  const content = `
+    <div class="content">
+        <h2>Your Meeting is Confirmed</h2>
+        <p>Hi <strong>${booking.name}</strong>,</p>
+        <p>Thank you for booking a meeting with <strong>${APP_NAME}</strong>. Here are your details:</p>
+
+        <div class="credentials-box">
+            <h3>Meeting Details</h3>
+            <p><strong>Type:</strong> ${booking.meetingTypeTitle}</p>
+            <p><strong>When:</strong> ${when}</p>
+            <p><strong>Timezone:</strong> ${booking.timezone || settings.timezone}</p>
+            <p><strong>Duration:</strong> ${booking.durationMinutes} minutes</p>
+            ${settings.locationNote ? `<p><strong>Location:</strong> ${settings.locationNote}</p>` : ''}
+            ${booking.meetingLink ? `<p><strong>Join link:</strong> <a href="${booking.meetingLink}">${booking.meetingLink}</a></p>` : ''}
+        </div>
+
+        <p>An <strong>invite.ics</strong> calendar file is attached — open it to add this meeting to Google Calendar, Outlook, or Apple Calendar.</p>
+
+        ${
+          manageLink
+            ? `<a href="${manageLink}" class="button">Cancel or Reschedule</a>
+        <p style="font-size:13px;color:#64748b;">Or copy this link: <span style="word-break:break-all;">${manageLink}</span></p>`
+            : `<p>If you need to reschedule or cancel, contact us at <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>`
+        }
+
+        <p>We look forward to speaking with you.</p>
+
+        <p>Best regards,<br><strong>The ${APP_NAME} Team</strong></p>
+    </div>
+  `;
+  return emailWrapper(content, `Meeting confirmed for ${when}`);
+};
+
+/**
+ * Booking notification email for admin
+ */
+const bookingNotificationEmail = (booking, settings) => {
+  const when = new Date(booking.startAt).toLocaleString('en-GB', {
+    timeZone: booking.timezone || settings.timezone,
+    dateStyle: 'full',
+    timeStyle: 'short',
+  });
+  const content = `
+    <div class="content">
+        <h2>New Meeting Booked</h2>
+        <p>A new meeting was booked through your website.</p>
+
+        <div class="credentials-box">
+            <h3>Guest</h3>
+            <p><strong>Name:</strong> ${booking.name}</p>
+            <p><strong>Email:</strong> <a href="mailto:${booking.email}">${booking.email}</a></p>
+            ${booking.phone ? `<p><strong>Phone:</strong> ${booking.phone}</p>` : ''}
+        </div>
+
+        <div class="credentials-box">
+            <h3>Meeting</h3>
+            <p><strong>Type:</strong> ${booking.meetingTypeTitle}</p>
+            <p><strong>When:</strong> ${when}</p>
+            <p><strong>Timezone:</strong> ${booking.timezone || settings.timezone}</p>
+            <p><strong>Duration:</strong> ${booking.durationMinutes} minutes</p>
+            ${booking.notes ? `<p><strong>Notes:</strong> ${booking.notes}</p>` : ''}
+        </div>
+
+        <a href="mailto:${booking.email}" class="button">Email ${booking.name}</a>
+
+        <div class="divider"></div>
+        <p style="font-size: 13px; color: #64748b;">This is an automated notification from your ${APP_NAME} booking system.</p>
+    </div>
+  `;
+  return emailWrapper(content, `New meeting with ${booking.name}`);
+};
+
 module.exports = {
   welcomeEmail,
   forgotPasswordEmail,
@@ -426,4 +510,6 @@ module.exports = {
   accountDeletedEmail,
   thankYouEmail,
   contactNotificationEmail,
+  bookingConfirmationEmail,
+  bookingNotificationEmail,
 };

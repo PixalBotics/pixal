@@ -41,6 +41,15 @@ services:
       # Cloudinary – images & PDFs (set in Render env; format: cloudinary://KEY:SECRET@CLOUD_NAME)
       - key: CLOUDINARY_URL
         sync: false
+      # Google Calendar OAuth (set secrets in Render dashboard)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://pixal-fe5o.onrender.com/api/booking/google/callback
+      - key: APP_URL
+        value: https://www.pixalbotic.com
       - key: KEEP_ALIVE_URL
         fromService:
           type: web
