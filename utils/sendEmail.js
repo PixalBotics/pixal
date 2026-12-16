@@ -30,6 +30,16 @@ const sendViaSendGrid = async (options) => {
     html: options.html,
     text: options.text || (options.html ? options.html.replace(/<[^>]*>/g, '') : ''),
   };
+  if (options.attachments?.length) {
+    msg.attachments = options.attachments.map((a) => ({
+      content: Buffer.isBuffer(a.content)
+        ? a.content.toString('base64')
+        : Buffer.from(a.content).toString('base64'),
+      filename: a.filename,
+      type: a.contentType || 'application/octet-stream',
+      disposition: 'attachment',
+    }));
+  }
   const [res] = await sgMail.send(msg);
   return { success: true, messageId: res.headers['x-message-id'] || res.body };
 };
@@ -88,6 +98,7 @@ const sendEmail = async (options) => {
       subject: options.subject,
       html: options.html,
       text: options.text || '',
+      attachments: options.attachments || [],
     };
 
     const info = await transporter.sendMail(mailOptions);
