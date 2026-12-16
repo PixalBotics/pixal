@@ -4,12 +4,16 @@ require('dotenv').config();
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 
 // Mongoose connection helper that reads from process.env (config/db.js)
 const connectDB = require('./config/db');
 
 // Error handling middleware
 const errorMiddleware = require('./middleware/errors');
+const { blockedIpMiddleware, wafLite, logSecurityEvent } = require('./middleware/security');
+const { getClientIp } = require('./utils/clientInfo');
 
 // Uploads path helper (for static serving)
 const { getUploadsRoot } = require('./utils/upload');
@@ -18,21 +22,102 @@ const { getUploadsRoot } = require('./utils/upload');
 const app = express();
 const port = process.env.PORT || 3001;
 
-// CORS Configuration - Public (Allow all origins)
+// Behind Render / reverse proxies
+app.set('trust proxy', 1);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+const defaultOrigins = [
+  'https://www.pixalbotic.com',
+  'https://pixalbotic.com',
+  'https://www.pixalbotics.com',
+  'https://pixalbotics.com',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+const allowedOrigins = (process.env.CORS_ORIGINS || defaultOrigins.join(','))
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const corsOptions = {
-  origin: true, // Allow all origins
+  origin(origin, cb) {
+    // Non-browser / same-origin tools (no Origin header)
+    if (!origin) return cb(null, true);
+    if (allowedOrigins.includes(origin) || process.env.CORS_ALLOW_ALL === '1') {
+      return cb(null, true);
+    }
+    return cb(null, false);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range']
+  exposedHeaders: ['Content-Range', 'X-Content-Range'],
 };
 
 app.use(cors(corsOptions));
 
-// Middleware setup
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Middleware setup — keep upload room, shrink JSON abuse surface
+// Replay batches need more headroom than normal API JSON
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '8mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_BODY_LIMIT || '8mb' }));
 app.use(cookieParser());
+
+app.use(blockedIpMiddleware);
+app.use(wafLite);
+
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.RATE_LIMIT_MAX) || 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: async (req, res) => {
+    await logSecurityEvent({
+      type: 'rate_limit',
+      ip: getClientIp(req),
+      path: req.originalUrl,
+      method: req.method,
+      message: 'Global rate limit',
+    });
+    res.status(429).json({ success: false, message: 'Too many requests', error: 'RateLimit' });
+  },
+});
+app.use(globalLimiter);
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.LOGIN_RATE_LIMIT_MAX) || 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: async (req, res) => {
+    await logSecurityEvent({
+      type: 'rate_limit',
+      ip: getClientIp(req),
+      path: req.originalUrl,
+      method: req.method,
+      message: 'Login rate limit',
+    });
+    res.status(429).json({ success: false, message: 'Too many login attempts', error: 'RateLimit' });
+  },
+});
+
+const collectLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const replayLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 // Serve uploads as static (uses UPLOADS_BASE_PATH on Render for persistent disk)
 const uploadsDir = getUploadsRoot();
@@ -75,13 +160,20 @@ const blogRoutes = require('./routes/blogRoutes');
 const testimonialRoutes = require('./routes/testimonialRoutes');
 const teamRoutes = require('./routes/teamRoutes');
 const contactRoutes = require('./routes/contactRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
+const securityRoutes = require('./routes/securityRoutes');
 
+app.use('/api/users/login', loginLimiter);
+app.use('/api/analytics/collect', collectLimiter);
+app.use('/api/analytics/replay', replayLimiter);
 app.use('/api/users', userRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/blogs', blogRoutes);
 app.use('/api/testimonials', testimonialRoutes);
 app.use('/api/team', teamRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/security', securityRoutes);
 
 // Swagger Documentation
 const swaggerUi = require('swagger-ui-express');
@@ -207,7 +299,7 @@ async function start() {
 ╠═══════════════════════════════════════════════════════╣
 ║   Port: ${port}                                      ║
 ║   Environment: ${env}                                ║
-║   CORS: Public (All origins allowed)                 ║
+║   CORS: Whitelist (${allowedOrigins.length} origins)              ║
       `);
       
       if (env !== 'production') {

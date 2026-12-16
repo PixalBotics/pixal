@@ -45,6 +45,10 @@ exports.registerUser = catchAsyncError(async (req, res, next) => {
 
 
 exports.loginUser = catchAsyncError(async (req, res, next) => {
+  const { assertNotLocked, recordFailedLogin } = require('../middleware/loginLockout');
+  const lock = await assertNotLocked(req, res);
+  if (lock.locked) return;
+
   const { email, password } = req.body;
   const errors = {};
   if (!email) errors.email = 'Email is required';
@@ -55,10 +59,12 @@ exports.loginUser = catchAsyncError(async (req, res, next) => {
   }
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
   if (!user) {
+    await recordFailedLogin(lock.ip, email.toLowerCase(), 'Email not found');
     return res.status(401).json({ success: false, message: 'Email not found', errors: { email: 'Email not registered' } });
   }
   const isMatch = await user.comparePassword(password);
   if (!isMatch) {
+    await recordFailedLogin(lock.ip, email.toLowerCase(), 'Incorrect password');
     return res.status(401).json({ success: false, message: 'Incorrect password', errors: { password: 'Password is incorrect' } });
   }
   // Remove password from response
