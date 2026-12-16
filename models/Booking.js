@@ -34,8 +34,8 @@ const bookingSchema = new mongoose.Schema({
   timezone: { type: String, required: true },
   status: {
     type: String,
-    enum: ['confirmed', 'cancelled'],
-    default: 'confirmed',
+    enum: ['pending', 'confirmed', 'cancelled'],
+    default: 'pending',
     index: true,
   },
   meetingLink: { type: String, trim: true, maxlength: 500, default: '' },
