@@ -32,6 +32,68 @@ const validateBlogCreate = [
   handleValidationErrors,
 ];
 
+const PROJECT_CATEGORIES = [
+  'Web Apps',
+  'Mobile Apps',
+  'AI / ML',
+  'CRM / GHL',
+  'E-Commerce',
+  'SaaS',
+  'Software',
+];
+const PROJECT_STATUSES = ['delivered', 'in-progress', 'planned'];
+
+const projectDetailFields = [
+  body('summary')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 400 }).withMessage('Summary must not exceed 400 characters'),
+  body('category')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(PROJECT_CATEGORIES).withMessage(`Category must be one of: ${PROJECT_CATEGORIES.join(', ')}`),
+  body('client')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 120 }).withMessage('Client must not exceed 120 characters'),
+  body('duration')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 80 }).withMessage('Duration must not exceed 80 characters'),
+  body('teamSize')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 80 }).withMessage('Team size must not exceed 80 characters'),
+  body('status')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isIn(PROJECT_STATUSES).withMessage(`Status must be one of: ${PROJECT_STATUSES.join(', ')}`),
+  body('liveDemoUrl')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 500 }).withMessage('Live demo URL must not exceed 500 characters'),
+  body('websiteUrl')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 500 }).withMessage('Website URL must not exceed 500 characters'),
+  body('solution')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 4000 }).withMessage('Solution must not exceed 4000 characters'),
+  body('featured')
+    .optional()
+    .custom((v) => {
+      if (v === undefined || v === null || v === '') return true;
+      const s = String(v).toLowerCase();
+      return ['true', 'false', '1', '0', 'yes', 'no'].includes(s);
+    }).withMessage('Featured must be true or false'),
+  body('techStack').optional(),
+  body('features').optional(),
+  body('problems').optional(),
+  body('metrics').optional(),
+  body('processSteps').optional(),
+];
+
 // Project validations
 const validateProjectCreate = [
   body('name')
@@ -41,7 +103,8 @@ const validateProjectCreate = [
   body('description')
     .optional()
     .trim()
-    .isLength({ max: 5000 }).withMessage('Description must not exceed 5000 characters'),
+    .isLength({ max: 20000 }).withMessage('Description must not exceed 20000 characters'),
+  ...projectDetailFields,
   handleValidationErrors,
 ];
 
@@ -54,7 +117,8 @@ const validateProjectUpdate = [
   body('description')
     .optional()
     .trim()
-    .isLength({ max: 5000 }).withMessage('Description must not exceed 5000 characters'),
+    .isLength({ max: 20000 }).withMessage('Description must not exceed 20000 characters'),
+  ...projectDetailFields,
   handleValidationErrors,
 ];
 

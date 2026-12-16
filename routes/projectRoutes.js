@@ -20,8 +20,10 @@ const { validateProjectCreate, validateProjectUpdate, validateMongoId, validateP
  *   post:
  *     summary: Create a new project
  *     description: |
- *       Multipart fields: **name** (required), **description** (optional text),
- *       **coverImage** (optional, single file), **images** (optional, up to 10 gallery files — separate from cover).
+ *       Multipart fields: **name** (required), **description**, **summary**, **category**,
+ *       **client**, **duration**, **teamSize**, **status**, **liveDemoUrl**, **websiteUrl**,
+ *       **techStack** / **features** / **problems** (JSON arrays), **solution**, **metrics**,
+ *       **processSteps**, **featured**, **coverImage**, **images** (up to 10 gallery files).
  *     security:
  *       - bearerAuth: []
  *     tags: [Projects]
