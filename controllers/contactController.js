@@ -4,10 +4,13 @@ const ErrorHandler = require('../utils/ErrorHandler');
 const sendEmail = require('../utils/sendEmail');
 const { thankYouEmail, contactNotificationEmail } = require('../utils/emailTemplates');
 const { paginate } = require('../utils/pagination');
+const { getClientIp } = require('../utils/clientInfo');
 
 // Create contact message (Public)
 exports.createContact = catchAsyncError(async (req, res, next) => {
   const { name, email, subject, message, phone } = req.body;
+  const ip = getClientIp(req);
+  const userAgent = String(req.headers['user-agent'] || '').slice(0, 500);
   
   // Create contact in database
   const contact = await Contact.create({
@@ -15,7 +18,9 @@ exports.createContact = catchAsyncError(async (req, res, next) => {
     email,
     subject: subject || 'Contact Form Submission',
     message,
-    phone
+    phone,
+    ip: ip !== 'unknown' ? ip : undefined,
+    userAgent: userAgent || undefined,
   });
   
   // Send thank you email to user
