@@ -49,7 +49,9 @@ services:
       - key: GOOGLE_REDIRECT_URI
         value: https://pixal-fe5o.onrender.com/api/booking/google/callback
       - key: APP_URL
-        value: https://www.pixalbotic.com
+        value: https://www.pixalbotics.com
+      - key: FRONTEND_URL
+        value: https://www.pixalbotics.com
       - key: KEEP_ALIVE_URL
         fromService:
           type: web

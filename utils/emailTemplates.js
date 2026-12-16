@@ -2,9 +2,11 @@
  * Professional Email Templates for Pixal Botics
  */
 
-const APP_URL = process.env.APP_URL || 'https://www.pixalbotic.com';
+const { siteUrl, manageUrl } = require('./bookingExtras');
+
+const APP_URL = siteUrl();
 const APP_NAME = process.env.APP_NAME || 'Pixal Botics';
-const CONTACT_EMAIL = process.env.EMAIL_USER || process.env.ADMIN_EMAIL || 'info@pixalbotic.com';
+const CONTACT_EMAIL = process.env.EMAIL_USER || process.env.ADMIN_EMAIL || 'info@pixalbotics.com';
 
 // Social Media Links
 const FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61578070144872';
@@ -15,7 +17,7 @@ const WHATSAPP_URL = `https://wa.me/92${WHATSAPP_NUMBER.substring(1)}`; // Conve
 
 // Logo URL - the real brand logo, hosted on the live website (public/ folder),
 // not the old mis-named/incorrect file that used to be served from backend uploads.
-const LOGO_URL = process.env.LOGO_URL || 'https://www.pixalbotic.com/pixalbotics-logo.png';
+const LOGO_URL = process.env.LOGO_URL || `${APP_URL}/pixalbotics-logo.png`;
 
 // Brand palette (matches the logo's blue)
 const BRAND_PRIMARY = '#1d4ed8';
@@ -427,9 +429,7 @@ const bookingConfirmationEmail = (booking, settings) => {
     dateStyle: 'full',
     timeStyle: 'short',
   });
-  const manageLink = booking.manageToken
-    ? `${APP_URL}/booking/manage/${booking.manageToken}`
-    : null;
+  const manageLink = booking.manageToken ? manageUrl(booking) : null;
   const content = `
     <div class="content">
         <h2>Your Meeting is Confirmed</h2>

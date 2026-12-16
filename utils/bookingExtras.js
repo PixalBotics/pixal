@@ -1,9 +1,32 @@
 const { formatDateInZone, formatTimeInZone } = require('./bookingTime');
 
-const APP_URL = (process.env.APP_URL || 'https://www.pixalbotic.com').replace(/\/$/, '');
+/** Public website base (not the API host). Trailing slash stripped. */
+function siteUrl() {
+  const raw = String(
+    process.env.FRONTEND_URL ||
+      process.env.CLIENT_URL ||
+      process.env.APP_URL ||
+      'https://www.pixalbotics.com'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    // shortcut: manage/admin pages are on the site, not API/backend hosts
+    // when to upgrade: set FRONTEND_URL on Render to the live website
+    if (host.startsWith('backend.') || host.endsWith('.onrender.com')) {
+      return 'https://www.pixalbotics.com';
+    }
+  } catch {
+    return 'https://www.pixalbotics.com';
+  }
+
+  return raw || 'https://www.pixalbotics.com';
+}
 
 function manageUrl(booking) {
-  return `${APP_URL}/booking/manage/${booking.manageToken}`;
+  return `${siteUrl()}/booking/manage/${booking.manageToken}`;
 }
 
 /** Unique free Jitsi room — no third-party API / fees */
@@ -63,6 +86,7 @@ function escapeIcs(text) {
 }
 
 module.exports = {
+  siteUrl,
   manageUrl,
   autoMeetingLink,
   buildIcs,
