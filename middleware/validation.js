@@ -177,7 +177,16 @@ const validatePagination = [
   query('sortBy')
     .optional()
     .trim()
-    .isIn(['createdAt', 'name', 'updatedAt', '-createdAt', '-name', '-updatedAt'])
+    .isIn([
+      'createdAt',
+      'name',
+      'updatedAt',
+      'startAt',
+      '-createdAt',
+      '-name',
+      '-updatedAt',
+      '-startAt',
+    ])
     .withMessage('Invalid sort field'),
   handleValidationErrors,
 ];
