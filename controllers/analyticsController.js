@@ -225,7 +225,7 @@ exports.dashboard = catchAsyncError(async (req, res) => {
 
   // One row per IP: hits, active days, fingerprint bits
   const byIpRaw = await VisitorEvent.aggregate([
-    { $match },
+    { $match: match },
     {
       $group: {
         _id: '$ip',
