@@ -3,6 +3,7 @@ const {
   zonedTimeToUtc,
   addDays,
 } = require('./bookingTime');
+const { manageUrl } = require('./bookingExtras');
 
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar',
@@ -211,7 +212,7 @@ async function upsertEvent(settings, booking) {
       booking.phone ? `Phone: ${booking.phone}` : '',
       booking.notes ? `Notes: ${booking.notes}` : '',
       booking.manageToken
-        ? `Manage: ${(process.env.APP_URL || 'https://www.pixalbotic.com').replace(/\/$/, '')}/booking/manage/${booking.manageToken}`
+        ? `Manage: ${manageUrl(booking)}`
         : '',
     ]
       .filter(Boolean)

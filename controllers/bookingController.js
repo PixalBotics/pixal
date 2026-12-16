@@ -16,6 +16,7 @@ const {
   zonedTimeToUtc,
 } = require('../utils/bookingTime');
 const {
+  siteUrl,
   autoMeetingLink,
   buildIcs,
 } = require('../utils/bookingExtras');
@@ -543,9 +544,7 @@ exports.getGoogleAuthUrl = catchAsyncError(async (req, res, next) => {
 
 // GET /api/booking/google/callback — OAuth redirect (public, state-protected)
 exports.googleOAuthCallback = catchAsyncError(async (req, res) => {
-  const frontend =
-    (process.env.APP_URL || 'https://www.pixalbotic.com').replace(/\/$/, '') +
-    '/admin/bookings?tab=settings';
+  const frontend = `${siteUrl()}/admin/bookings?tab=settings`;
   const { code, state, error } = req.query;
 
   if (error || !code || !state) {
