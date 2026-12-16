@@ -1,5 +1,6 @@
 const VisitorEvent = require('../models/VisitorEvent');
 const SessionReplay = require('../models/SessionReplay');
+const Contact = require('../models/Contact');
 const catchAsyncError = require('../middleware/catchAsyncError');
 const {
   getClientIp,
@@ -222,6 +223,109 @@ exports.dashboard = catchAsyncError(async (req, res) => {
     { $count: 'n' },
   ]);
 
+  // One row per IP: hits, active days, fingerprint bits
+  const byIpRaw = await VisitorEvent.aggregate([
+    { $match },
+    {
+      $group: {
+        _id: '$ip',
+        hits: { $sum: 1 },
+        pageviews: {
+          $sum: { $cond: [{ $eq: ['$type', 'pageview'] }, 1, 0] },
+        },
+        clicks: {
+          $sum: { $cond: [{ $eq: ['$type', 'click'] }, 1, 0] },
+        },
+        dayKeys: {
+          $addToSet: {
+            $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+          },
+        },
+        firstSeen: { $min: '$createdAt' },
+        lastSeen: { $max: '$createdAt' },
+        browsers: { $addToSet: '$browser' },
+        oses: { $addToSet: '$os' },
+        devices: { $addToSet: '$device' },
+        countries: { $addToSet: '$country' },
+        cities: { $addToSet: '$city' },
+        timezones: { $addToSet: '$timezone' },
+        languages: { $addToSet: '$language' },
+        paths: { $addToSet: '$path' },
+        visitorKeys: { $addToSet: '$visitorKey' },
+        userAgents: { $addToSet: '$userAgent' },
+        referrers: { $addToSet: '$referrerSource' },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        ip: '$_id',
+        hits: 1,
+        pageviews: 1,
+        clicks: 1,
+        daysActive: { $size: '$dayKeys' },
+        firstSeen: 1,
+        lastSeen: 1,
+        browsers: 1,
+        oses: 1,
+        devices: 1,
+        countries: 1,
+        cities: 1,
+        timezones: 1,
+        languages: 1,
+        paths: { $slice: ['$paths', 12] },
+        visitorKeys: 1,
+        userAgents: { $slice: ['$userAgents', 3] },
+        referrers: 1,
+      },
+    },
+    { $sort: { lastSeen: -1 } },
+    { $limit: 80 },
+  ]);
+
+  const ips = byIpRaw.map((r) => r.ip).filter((ip) => ip && ip !== 'unknown');
+  const contacts =
+    ips.length > 0
+      ? await Contact.find({ ip: { $in: ips } })
+          .select('name email phone subject ip createdAt')
+          .sort({ createdAt: -1 })
+          .limit(200)
+          .lean()
+      : [];
+
+  const contactsByIp = {};
+  for (const c of contacts) {
+    if (!c.ip) continue;
+    if (!contactsByIp[c.ip]) contactsByIp[c.ip] = [];
+    if (contactsByIp[c.ip].length < 5) contactsByIp[c.ip].push(c);
+  }
+
+  const byIp = byIpRaw.map((row) => {
+    const matched = contactsByIp[row.ip] || [];
+    const spanMs = new Date(row.lastSeen) - new Date(row.firstSeen);
+    const spanDays = Math.max(1, Math.ceil(spanMs / (24 * 60 * 60 * 1000)) || 1);
+    return {
+      ...row,
+      spanDays,
+      fingerprint: {
+        visitorKeys: (row.visitorKeys || []).filter(Boolean),
+        browsers: (row.browsers || []).filter(Boolean),
+        oses: (row.oses || []).filter(Boolean),
+        devices: (row.devices || []).filter(Boolean),
+        timezones: (row.timezones || []).filter(Boolean),
+        languages: (row.languages || []).filter(Boolean),
+        userAgents: (row.userAgents || []).filter(Boolean),
+      },
+      contacts: matched.map((c) => ({
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        subject: c.subject,
+        createdAt: c.createdAt,
+      })),
+    };
+  });
+
   res.json({
     success: true,
     message: 'Visitor intelligence',
@@ -230,6 +334,7 @@ exports.dashboard = catchAsyncError(async (req, res) => {
       totals: {
         pageviews: totalPageviews,
         uniqueVisitors,
+        uniqueIps: byIp.length,
         returningApprox: returningAgg[0]?.n || 0,
         clicks: clickCount,
         avgSessionMs: Math.round(durationAgg[0]?.avgMs || 0),
@@ -240,6 +345,7 @@ exports.dashboard = catchAsyncError(async (req, res) => {
       browsers: browsers.map((r) => ({ browser: r._id || 'Unknown', count: r.count })),
       countries: countries.map((r) => ({ country: r._id, count: r.count })),
       recent,
+      byIp,
       replayCount,
     },
   });

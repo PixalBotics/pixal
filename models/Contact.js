@@ -41,6 +41,18 @@ const contactSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  /** Set on submit so visitors admin can match IP → contact email */
+  ip: {
+    type: String,
+    trim: true,
+    index: true,
+    maxlength: [64, 'IP too long'],
+  },
+  userAgent: {
+    type: String,
+    trim: true,
+    maxlength: [500, 'User agent too long'],
+  },
   createdAt: { 
     type: Date, 
     default: Date.now 
