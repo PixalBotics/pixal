@@ -7,6 +7,7 @@ const {
   getAvailableSlots,
   createBooking,
   getBookings,
+  confirmBooking,
   cancelBooking,
   deleteBooking,
   getAdminSettings,
@@ -102,6 +103,13 @@ router.get('/admin/google/calendars', isAuthenticated, allowRoles('admin'), getG
 router.post('/admin/google/disconnect', isAuthenticated, allowRoles('admin'), disconnectGoogle);
 
 router.get('/', isAuthenticated, allowRoles('admin'), validatePagination, getBookings);
+router.put(
+  '/:id/confirm',
+  isAuthenticated,
+  allowRoles('admin'),
+  validateMongoId,
+  confirmBooking
+);
 router.put(
   '/:id/cancel',
   isAuthenticated,

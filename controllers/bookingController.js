@@ -82,7 +82,7 @@ async function assertSlotAvailable({
   const dayStart = zonedTimeToUtc(dateStr, '00:00', settings.timezone);
   const dayEnd = zonedTimeToUtc(addDays(dateStr, 1), '00:00', settings.timezone);
   const query = {
-    status: 'confirmed',
+    status: { $in: ['pending', 'confirmed'] },
     startAt: { $lt: dayEnd },
     endAt: { $gt: dayStart },
   };
@@ -207,7 +207,7 @@ exports.getAvailableSlots = catchAsyncError(async (req, res, next) => {
   const dayEnd = zonedTimeToUtc(addDays(date, 1), '00:00', settings.timezone);
 
   const existingBookings = await Booking.find({
-    status: 'confirmed',
+    status: { $in: ['pending', 'confirmed'] },
     startAt: { $lt: dayEnd },
     endAt: { $gt: dayStart },
   }).select('startAt endAt');
@@ -269,22 +269,14 @@ exports.createBooking = catchAsyncError(async (req, res, next) => {
     endAt: end,
     timezone: settings.timezone,
     meetingLink: settings.meetingLink || '',
-    status: 'confirmed',
+    status: 'pending',
   });
 
-  await syncBookingToGoogle(booking, settings);
-
-  if (!booking.meetingLink) {
-    booking.meetingLink = autoMeetingLink(booking._id);
-    await booking.save();
-  }
-
-  await notifyGuest(booking, settings);
   await notifyAdmin(booking, settings);
 
   res.status(201).json({
     success: true,
-    message: 'Meeting booked successfully. Check your email for confirmation.',
+    message: 'Request received. You will get a confirmation email once approved.',
     data: { booking },
   });
 });
@@ -383,13 +375,14 @@ exports.rescheduleByToken = catchAsyncError(async (req, res, next) => {
   }
   await booking.save();
 
-  await syncBookingToGoogle(booking, settings);
-  if (!booking.meetingLink) {
-    booking.meetingLink = autoMeetingLink(booking._id);
-    await booking.save();
+  if (booking.status === 'confirmed') {
+    await syncBookingToGoogle(booking, settings);
+    if (!booking.meetingLink) {
+      booking.meetingLink = autoMeetingLink(booking._id);
+      await booking.save();
+    }
+    await notifyGuest(booking, settings, { subjectPrefix: 'Meeting rescheduled' });
   }
-
-  await notifyGuest(booking, settings, { subjectPrefix: 'Meeting rescheduled' });
 
   res.status(200).json({
     success: true,
@@ -406,6 +399,36 @@ exports.getBookings = catchAsyncError(async (req, res) => {
     message: 'Bookings fetched successfully',
     data: { bookings: result.data },
     pagination: result.pagination,
+  });
+});
+
+// PUT /api/booking/:id/confirm — admin
+exports.confirmBooking = catchAsyncError(async (req, res, next) => {
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) return next(new ErrorHandler('Booking not found', 404));
+  if (booking.status === 'cancelled') {
+    return next(new ErrorHandler('Cancelled bookings cannot be confirmed', 400));
+  }
+  if (booking.status === 'confirmed') {
+    return next(new ErrorHandler('Booking is already confirmed', 400));
+  }
+
+  const settings = await getOrCreateSettings();
+  booking.status = 'confirmed';
+  await booking.save();
+
+  await syncBookingToGoogle(booking, settings);
+  if (!booking.meetingLink) {
+    booking.meetingLink = autoMeetingLink(booking._id);
+    await booking.save();
+  }
+
+  await notifyGuest(booking, settings);
+
+  res.status(200).json({
+    success: true,
+    message: 'Booking confirmed. Confirmation email sent.',
+    data: { booking },
   });
 });
 

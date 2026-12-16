@@ -474,8 +474,8 @@ const bookingNotificationEmail = (booking, settings) => {
   });
   const content = `
     <div class="content">
-        <h2>New Meeting Booked</h2>
-        <p>A new meeting was booked through your website.</p>
+        <h2>New Meeting Request</h2>
+        <p>A guest requested a meeting. Confirm it in Admin → Meetings to send their confirmation email.</p>
 
         <div class="credentials-box">
             <h3>Guest</h3>
@@ -486,6 +486,7 @@ const bookingNotificationEmail = (booking, settings) => {
 
         <div class="credentials-box">
             <h3>Meeting</h3>
+            <p><strong>Status:</strong> ${booking.status || 'pending'}</p>
             <p><strong>Type:</strong> ${booking.meetingTypeTitle}</p>
             <p><strong>When:</strong> ${when}</p>
             <p><strong>Timezone:</strong> ${booking.timezone || settings.timezone}</p>
@@ -493,6 +494,7 @@ const bookingNotificationEmail = (booking, settings) => {
             ${booking.notes ? `<p><strong>Notes:</strong> ${booking.notes}</p>` : ''}
         </div>
 
+        <a href="${APP_URL}/admin/bookings" class="button">Open Meetings</a>
         <a href="mailto:${booking.email}" class="button">Email ${booking.name}</a>
 
         <div class="divider"></div>
